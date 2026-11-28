@@ -22,7 +22,7 @@ if str(REFINE_ROOT) not in sys.path:
     sys.path.insert(0, str(REFINE_ROOT))
 from trusted_browser import service_fragment
 from trajectory_archive import archive_builder_trajectories
-from runtime_contract import prepare_compose, shared_source_digests, assert_runtime_health
+from runtime_contract import prepare_compose, rebase_host_binds, shared_source_digests, assert_runtime_health
 from agentswe_hosts import judge_environment, render_hosts
 from candidate_broker_protocol import (
     candidate_task_network,
@@ -589,13 +589,13 @@ def stage_eval_task(
     shutil.copytree(candidate_output, staged_output)
     (task_dir / "environment" / "docker-compose.yaml").write_text(
         json.dumps(
-            eval_compose_config(
+            rebase_host_binds(eval_compose_config(
                 candidate_output=staged_output.resolve(),
                 case_dir=case_dir,
                 env_prefix=env_prefix.resolve(),
                 credential_file=credential_file.resolve(),
                 benchmark=benchmark,
-            ),
+            )),
             indent=2,
         )
         + "\n",

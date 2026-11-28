@@ -52,6 +52,21 @@ def shared_source_digests() -> dict[str, str]:
     )}
 
 
+def rebase_host_binds(config: object) -> object:
+    # Host tools (/usr/bin/git, /usr/lib/git-core, strace and its libraries) are bound from host system paths.
+    # A Docker daemon in its own mount namespace (the docker snap) sees the host root under a prefix
+    # (/var/lib/snapd/hostfs); AGENTSWE_DOCKER_HOST_ROOT names it. Unset, nothing changes.
+    root = os.environ.get("AGENTSWE_DOCKER_HOST_ROOT", "").rstrip("/")
+    if not root or not isinstance(config, dict):
+        return config
+    for service in config.get("services", {}).values():
+        for volume in service.get("volumes", []):
+            if (isinstance(volume, dict) and volume.get("type", "bind") == "bind"
+                    and str(volume.get("source", "")).startswith(("/usr/", "/lib/"))):
+                volume["source"] = root + volume["source"]
+    return config
+
+
 def environment_aliases(source: Path, target: str) -> set[str]:
     aliases = {target}
     name = Path(target).name if target != "/opt/agentswe-trusted-runtime" else source.name
@@ -253,7 +268,7 @@ def prepare_compose(path: Path, value: object) -> object:
             raise RuntimeError("Conflicting explicit Create network allocation")
         network.setdefault("ipam", {})["config"] = [{"subnet": subnet}]
         network.setdefault("labels", {}).update({"agentswe.infra.owner": owner, "agentswe.infra.version": VERSION})
-    return config
+    return rebase_host_binds(config)
 
 
 def audit_environment_mounts(volumes: list[dict], private: Path, primary: str) -> set[str]:
