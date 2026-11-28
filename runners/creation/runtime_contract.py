@@ -73,8 +73,10 @@ def drop_no_new_privileges(config: object) -> object:
     if os.environ.get("AGENTSWE_DOCKER_NO_NEW_PRIVILEGES") != "0" or not isinstance(config, dict):
         return config
     for service in config.get("services", {}).values():
-        if "security_opt" in service:
-            service["security_opt"] = [o for o in service["security_opt"] if not o.startswith("no-new-privileges")]
+        options = [o for o in service.pop("security_opt", []) if not o.startswith("no-new-privileges")]
+        # Compose rejects an empty security_opt once another file is merged over it.
+        if options:
+            service["security_opt"] = options
     return config
 
 
