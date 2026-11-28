@@ -53,8 +53,9 @@ def shared_source_digests() -> dict[str, str]:
 
 
 def rebase_host_binds(config: object) -> object:
-    # Host tools (/usr/bin/git, /usr/lib/git-core, strace and its libraries) are bound from host system paths.
-    # A Docker daemon in its own mount namespace (the docker snap) sees the host root under a prefix
+    # Host tools (/usr/bin/git, /usr/lib/git-core, strace and its libraries) are bound from host system paths,
+    # and the dev controller's socket from /tmp/agentswe-controller-<uid>. A Docker daemon in its own mount
+    # namespace with a private /tmp (the docker snap) sees the host root under a prefix
     # (/var/lib/snapd/hostfs); AGENTSWE_DOCKER_HOST_ROOT names it. Unset, nothing changes.
     root = os.environ.get("AGENTSWE_DOCKER_HOST_ROOT", "").rstrip("/")
     if not root or not isinstance(config, dict):
@@ -62,7 +63,7 @@ def rebase_host_binds(config: object) -> object:
     for service in config.get("services", {}).values():
         for volume in service.get("volumes", []):
             if (isinstance(volume, dict) and volume.get("type", "bind") == "bind"
-                    and str(volume.get("source", "")).startswith(("/usr/", "/lib/"))):
+                    and str(volume.get("source", "")).startswith(("/usr/", "/lib/", "/tmp/"))):
                 volume["source"] = root + volume["source"]
     return config
 
