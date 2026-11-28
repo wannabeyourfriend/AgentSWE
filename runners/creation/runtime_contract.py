@@ -67,6 +67,17 @@ def rebase_host_binds(config: object) -> object:
     return config
 
 
+def drop_no_new_privileges(config: object) -> object:
+    # A Docker daemon confined by AppArmor (the docker snap) cannot exec in a container started with
+    # no-new-privileges. AGENTSWE_DOCKER_NO_NEW_PRIVILEGES=0 drops that option; unset, nothing changes.
+    if os.environ.get("AGENTSWE_DOCKER_NO_NEW_PRIVILEGES") != "0" or not isinstance(config, dict):
+        return config
+    for service in config.get("services", {}).values():
+        if "security_opt" in service:
+            service["security_opt"] = [o for o in service["security_opt"] if not o.startswith("no-new-privileges")]
+    return config
+
+
 def environment_aliases(source: Path, target: str) -> set[str]:
     aliases = {target}
     name = Path(target).name if target != "/opt/agentswe-trusted-runtime" else source.name
@@ -268,7 +279,7 @@ def prepare_compose(path: Path, value: object) -> object:
             raise RuntimeError("Conflicting explicit Create network allocation")
         network.setdefault("ipam", {})["config"] = [{"subnet": subnet}]
         network.setdefault("labels", {}).update({"agentswe.infra.owner": owner, "agentswe.infra.version": VERSION})
-    return rebase_host_binds(config)
+    return drop_no_new_privileges(rebase_host_binds(config))
 
 
 def audit_environment_mounts(volumes: list[dict], private: Path, primary: str) -> set[str]:
